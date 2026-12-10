@@ -1,9 +1,8 @@
-
 """
-Name:        Eddie Anniballi, Ben Leaton, Sophia McLaughlin, Alondra Samaniego
+Name:        Eddie Anniballi, Ben Leaton, Sophia McLaughlin, Itsabella Castillo, Alondra Samaniego
 CS230:       Section 3
 Data:        Manhattan Coffee Shop Violations (manhattan_coffee_shop_violations.csv)
-URL:         TODO add our Streamlit Cloud link after we deploy
+URL:         coffee-app-group3.streamlit.app
 
 Description:
 App for coffee drinkers in Manhattan who care about cleanliness. Home explains
@@ -12,12 +11,16 @@ what inspection scores mean, then 3 pages answer our questions:
   Q2. What are the top <number> coffee shops in <zip code> with the most pests? (table + bar chart)
   Q3. For <zip code>, where are the shops with <violation code>? (pydeck map)
 
-LLMs used:   Claude (Anthropic) and ChatGPT (OpenAI)
-References:  CS230 slides ch 2-11, ch 16 and the Streamlit lesson.
-             Streamlit docs for st.pyplot and st.pydeck_chart, pydeck docs for ScatterplotLayer.
+AI’s used:   Claude (Anthropic) and ChatGPT (OpenAI)
 """
 
-# TODO #[DEPLOY] - add method + note on how we handled files/requirements.txt when we deploy
+#[DEPLOY] IDENTIFY & EXPLAIN
+# DATA_FILE tells the app which CSV to read. It's a plain relative filename
+# because Streamlit Cloud runs from the repo's main folder and the CSV sits next
+# to the .py file, so the AI's longer pathlib version wasn't needed.
+# requirements.txt lists the libraries the app needs (streamlit, pandas, pydeck,
+# matplotlib). Streamlit Cloud starts on a blank machine and installs them first,
+# so without it the app would crash on the first import.
 
 import streamlit as st
 import pandas as pd
@@ -32,7 +35,14 @@ st.set_page_config(
     layout="wide",
 )
 
-# TODO #[STR_CLEAN] - extra credit, add method + explanation for the strip/title/split/join cleaning in load_data
+#[STR_CLEAN] AUGMENT
+# We added .strip(), .title(), .replace(), .split(), and .join() to the AI's
+# output to fix extra spaces and capitalization in shop names and addresses, so
+# the tables and dropdowns look cleaner.
+# Example: "CLAUDIA'S" -> strip() -> title() gives "Claudia'S" -> replace("'S", "'s")
+# gives "Claudia's".
+# Example: "WEST   32 STREET" -> split() gives ["WEST", "32", "STREET"] ->
+# join(" ") gives "WEST 32 STREET" -> title() gives "West 32 Street".
 @st.cache_data
 def load_data():
     """Read the violations CSV and return one cleaned DataFrame."""
@@ -77,8 +87,15 @@ def score_stats(df):
 # NEW CODE FOR THE PAGES (everything above this is Eddie's code, unchanged)
 # ---------------------------------------------------------------------------
 
-# TODO #[DICT_DRIVEN] - add method + explanation after we trace these dictionaries
-# pest codes we count for Q2, each with a label and a chart color
+#[DICT_DRIVEN] IDENTIFY & EXPLAIN
+# We added three dictionaries to keep the app's information in one place.
+# PEST_CODES stores each pest code's label and chart color, GRADE_COLORS gives each
+# inspection grade a bar color, and SEVERITY_COLORS gives each map dot a color based
+# on how severe the violation is. Each value is written once and reused in several
+# functions, so updating it is easy.
+# Example: a row with violation_code "04L" -> PEST_CODES["04L"]["label"] is "Mice"
+# and ["color"] is "#8e44ad", so its bar in the pest chart is purple. Adding a
+# fifth pest would only be one new line in PEST_CODES.
 PEST_CODES = {
     "04K": {"label": "Rats", "color": "#6b4f3a"},
     "04L": {"label": "Mice", "color": "#8e44ad"},
@@ -106,18 +123,15 @@ SEVERITY_COLORS = {
 # pages in the sidebar menu. to add a page, add it here and add an elif at the bottom
 PAGES = ["Home", "Q1: Clean shops by score", "Q2: Most pests", "Q3: Violation map"]
 
-
 def get_date_only(timestamp):
     """Turns a timestamp like 2026-10-26 00:00:00 into just '2026-10-26'."""
     return str(timestamp)[:10]
-
 
 def shorten(text, max_length=70):
     """Cuts long violation descriptions down so they fit in the dropdown."""
     if len(text) > max_length:
         return text[:max_length] + "..."
     return text
-
 
 def prep_for_pages(df):
     """Adds the extra columns the 3 pages need and returns the df."""
@@ -130,13 +144,16 @@ def prep_for_pages(df):
     df["short_desc"] = df["violation_description"].apply(shorten)
     return df
 
-# TODO #[REUSE_FUNC] AUGMENT
+#[REUSE_FUNC] AUGMENT
+# zip_picker is used on every question page to pick a zip code. We added a label
+# parameter with the default "Pick a zip code:". Q1 and Q2 pass their own labels,
+# and Q3 uses the default. One function means a change only happens in one place,
+# and the labels keep each page's widget unique.
 def zip_picker(df, label="Pick a zip code:"):
     """Zip code dropdown for one page. Returns the zip they picked as a string."""
     # each page passes its own label so each page gets its own dropdown
     zip_list = sorted(df["zipcode"].unique())
     return st.selectbox(label, zip_list)
-
 
 def calc_mean(values):
     """Average of a list using a loop, same idea as calcMean in Program 6-4."""
@@ -145,14 +162,12 @@ def calc_mean(values):
         total += value
     return total / len(values)
 
-
 def latest_inspections(df):
     """One row per shop, its most recent inspection that has a score."""
     # the file has one row per violation so shops show up a bunch of times
     scored = df[df["score"].notna()]
     scored = scored.sort_values("inspection_date", ascending=False)
     return scored.drop_duplicates(subset="camis")
-
 
 def make_table(data, columns):
     """Builds a clean table from a dict of {column name: header to show}."""
@@ -161,7 +176,6 @@ def make_table(data, columns):
         table[header] = data[col].tolist()
     return pd.DataFrame(table, index=range(1, len(data) + 1))
 
-
 # ---------------------------------------------------------------------------
 # Q1: Which shops in <zip code> scored lower than <score threshold>?
 # ---------------------------------------------------------------------------
@@ -169,7 +183,6 @@ def shops_under_score(latest, zip_code, max_score):
     """Q1 filter. Shops in that zip with a latest score lower than max_score, best first."""
     matches = latest[(latest["zipcode"] == zip_code) & (latest["score"] < max_score)]
     return matches.sort_values(["score", "shop_name"], ascending=[True, True])
-
 
 def grade_chart(matches, zip_code, max_score):
     """Makes the bar chart for Q1. Counts the matching shops per grade and shows the chart."""
@@ -190,10 +203,8 @@ def grade_chart(matches, zip_code, max_score):
     pyplot.title(f"Grades of the {len(matches)} shops in {zip_code} with a score under {max_score}")
     pyplot.xlabel("Grade at latest inspection")
     pyplot.ylabel("Number of shops")
-    # TODO: could add a second chart here later (like a score histogram)
     st.pyplot(fig)
     pyplot.close(fig)   # close it so old charts don't pile up every time the page reruns
-
 
 def show_q1(df):
     """Q1 page. Zip + score slider, then the table and grade chart."""
@@ -202,13 +213,20 @@ def show_q1(df):
 
     zip_code = zip_picker(df, "Q1 zip code (type to search):")
     max_score = st.slider("Show shops with a score lower than:", 0, 100, 14)
-    # TODO: add more filters here later (like grade)
-
     latest = latest_inspections(df)
     zip_shops = latest[latest["zipcode"] == zip_code]
     matches = shops_under_score(latest, zip_code, max_score)
 
-    # TODO #[INPUT_CHECK] - add method + explanation (these ifs handle empty results)
+    #[INPUT_CHECK] AUGMENT
+    # We added checks to each question so the app handles empty results or no
+    # selection. Instead of showing an empty table or map, the user sees a message
+    # explaining what happened. Q1 checks for no scored shops and no shops under the
+    # slider score, Q2 checks for no pest citations and fewer shops than the slider
+    # asked for, and Q3 checks for no violations, no code picked, and missing
+    # coordinates, plus a try/except around the map.
+    # Example: Q1, zip 10003, slider at 0 -> no shop scores below 0 -> the elif branch
+    # shows "No shops in 10003 scored lower than 0. The best score here is 2, try
+    # going above that."
     if len(zip_shops) == 0:
         st.write("No shops in " + zip_code + " have a scored inspection yet. Try another zip.")
     elif len(matches) == 0:
@@ -220,45 +238,42 @@ def show_q1(df):
                                       "grade": "Grade", "date": "Last inspected"}))
         grade_chart(matches, zip_code, max_score)
 
-
 # ---------------------------------------------------------------------------
 # Q2: What are the top <number> coffee shops in <zip code> with the most pests?
 # ---------------------------------------------------------------------------
-# TODO #[AI_REWRITE] - this is the function we're rewriting, put both versions in the dev log
+#[AI_REWRITE] REVISE / REWRITE
+# The AI's count_pests used four separate dictionaries and then took them apart
+# into column lists to build the table. We rewrote it so one dictionary holds each
+# shop's finished row, and the list of those rows becomes the DataFrame directly.
+# This cut the function from 28 lines to 14 and is easier for us to follow.
 def count_pests(pest_rows):
-    """Counts pest citations per shop with a loop and dictionaries. Returns a df, one row per shop."""
-    names = {}      # camis -> shop name
-    addresses = {}  # camis -> address
-    totals = {}     # camis -> total pest citations
-    by_type = {}    # camis -> {pest label: count}
+    """Counts pest citations per shop. Returns a df, one row per shop."""
+    # Step 1: Create dictionary. The key is the shop's id, the value is that
+    # shop's finished table row, one key per column.
+    shops = {}
 
+    # Step 2: iterrows() walks the table row by row. It gives back the
+    # row index and the row's data; we only need the data.
     for index, row in pest_rows.iterrows():
-        shop_id = row["camis"]
-        pest = PEST_CODES[row["violation_code"]]["label"]
-        if shop_id not in totals:
-            # first time seeing this shop so start its counts at 0
-            names[shop_id] = row["shop_name"]
-            addresses[shop_id] = row["address"]
-            totals[shop_id] = 0
-            by_type[shop_id] = {}
+        shop_id = row.camis
+
+        # first time we see a shop, start its row with every pest at 0, reading
+        # the four names from PEST_CODES so they are not typed out twice
+        if shop_id not in shops:
+            shops[shop_id] = {"shop_name": row.shop_name,
+                              "address": row.address,
+                              "total": 0}
             for code in PEST_CODES:
-                by_type[shop_id][PEST_CODES[code]["label"]] = 0
-        totals[shop_id] += 1
-        by_type[shop_id][pest] += 1
+                shops[shop_id][PEST_CODES[code]["label"]] = 0
 
-    # turn the dictionaries into lists so we can make a dataframe
-    table = {"shop_name": [], "address": [], "total": []}
-    for code in PEST_CODES:
-        table[PEST_CODES[code]["label"]] = []
-    for shop_id in totals:
-        table["shop_name"].append(names[shop_id])
-        table["address"].append(addresses[shop_id])
-        table["total"].append(totals[shop_id])
-        for code in PEST_CODES:
-            label = PEST_CODES[code]["label"]
-            table[label].append(by_type[shop_id][label])
-    return pd.DataFrame(table)
+        # Step 3: count this citation once in the total, once under its pest
+        label = PEST_CODES[row.violation_code]["label"]
+        shops[shop_id]["total"] += 1
+        shops[shop_id][label] += 1
 
+    # Step 4: every value is already a finished row, so the list of them is the
+    # table. No taking the dictionaries apart column by column.
+    return pd.DataFrame(list(shops.values()))
 
 def pest_chart(top_shops, zip_code):
     """Makes the stacked bar chart for Q2, one bar per shop split by pest type."""
@@ -291,7 +306,6 @@ def pest_chart(top_shops, zip_code):
     st.pyplot(fig)
     pyplot.close(fig)
 
-
 def show_q2(df):
     """Q2 page. Zip + how many shops, then the pest table and chart."""
     st.write("## Q2: Which shops in your zip code had the most pests?")
@@ -300,8 +314,6 @@ def show_q2(df):
 
     zip_code = zip_picker(df, "Q2 zip code (type to search):")
     top_n = st.slider("Number of shops to show:", 1, 10, 5)
-    # TODO: add a pest type filter here later
-
     pest_rows = df[(df["zipcode"] == zip_code) & (df["violation_code"].isin(PEST_CODES.keys()))]
     counts = count_pests(pest_rows)
 
@@ -320,7 +332,6 @@ def show_q2(df):
     st.write(make_table(top_shops, columns))
     pest_chart(top_shops, zip_code)
 
-
 # ---------------------------------------------------------------------------
 # Q3: For <zip code>, where are the shops with <violation code>?
 # ---------------------------------------------------------------------------
@@ -330,9 +341,13 @@ def violation_options(zip_rows):
     codes = codes.sort_values("violation_code").drop_duplicates(subset="violation_code")
     code_list = codes["violation_code"].tolist()
     desc_list = codes["short_desc"].tolist()
-    # TODO #[LIST_COMP] - add method + explanation after we trace this
+    #[LIST_COMP] IDENTIFY & EXPLAIN
+    # The list comprehension in violation_options() builds the Q3 dropdown choices. It
+    # goes through the list of codes and the list of short descriptions and joins each
+    # pair into one string, so the user sees what each code means.
+    # Example: for zip 10003 the first code is "02B", so the first choice becomes
+    # "02B - Hot TCS food item not held at or above 140 °F."
     return [code_list[i] + " - " + desc_list[i] for i in range(len(code_list))]
-
 
 def show_map(map_rows):
     """Draws the pydeck map for Q3, dots colored by severity with hover info."""
@@ -363,7 +378,6 @@ def show_map(map_rows):
                        "Severity: {severity}<br/>Last cited: {date}"}
     st.pydeck_chart(deck.Deck(layers=[layer], initial_view_state=view, tooltip=tooltip, map_style="road"))
 
-
 def show_q3(df):
     """Q3 page. Zip + violation codes, then the map."""
     st.write("## Q3: Where are the shops in your zip code with a certain violation?")
@@ -379,8 +393,6 @@ def show_q3(df):
         return
 
     chosen = st.multiselect("Violation code(s):", options)
-    # TODO: add more filters here later (like only critical violations)
-
     if len(chosen) == 0:
         st.write("Pick at least one violation code to see the map.")
         return
@@ -398,12 +410,10 @@ def show_q3(df):
     if len(map_rows) < len(matches):
         st.write(str(len(matches) - len(map_rows)) + " shop(s) left off the map, no coordinates.")
 
-
     try:
         show_map(map_rows)
     except:
         st.write("Couldn't draw the map. Check that pydeck is installed.")
-
 
 st.title("☕ Manhattan Coffee Shop Health & Safety Explorer")
 
@@ -420,6 +430,7 @@ if page == "Home":
     # who the app is for (the rubric grades a clear intended user + purpose)
     st.write("This app is for coffee drinkers who live in, work in, or visit Manhattan and want to "
              "check how clean a shop is before they buy. Use the menu on the left to pick a question.")
+    st.image("coffee_shop.jpg", width=450)
     st.subheader("What a score actually means")
 
     st.markdown(
@@ -434,12 +445,10 @@ if page == "Home":
     c3.metric("Median", int(scores.median()))
     c4.metric("75% scored under", int(scores.quantile(0.75)))
     c5.metric("Highest", int(scores.max()))
-
     st.caption(
         f"Based on {len(scores):,} graded inspections. 81% scored in the A range, "
         "so a shop at 20 points is worse than about 85% of them."
     )
-
     with st.expander("Why do some shops show Z, N, or no grade?"):
         st.markdown(
             """
@@ -455,5 +464,3 @@ elif page == "Q2: Most pests":
     show_q2(df)
 elif page == "Q3: Violation map":
     show_q3(df)
-# TODO: add more pages here later (add the name to PAGES too)
-	
