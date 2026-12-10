@@ -15,12 +15,14 @@ AI’s used:   Claude (Anthropic) and ChatGPT (OpenAI)
 """
 
 #[DEPLOY] IDENTIFY & EXPLAIN
-# DATA_FILE tells the app which CSV to read. It's a plain relative filename
-# because Streamlit Cloud runs from the repo's main folder and the CSV sits next
-# to the .py file, so the AI's longer pathlib version wasn't needed.
-# requirements.txt lists the libraries the app needs (streamlit, pandas, pydeck,
-# matplotlib). Streamlit Cloud starts on a blank machine and installs them first,
-# so without it the app would crash on the first import.
+# DATA_FILE is just a file name, not a full path from our laptop, because the
+# server does not have our folders. The CSV and the image have to be in the repo
+# next to this file so the app can find them.
+# requirements.txt lists streamlit, pandas, matplotlib and pydeck. The server
+# starts with no packages, so without it the app crashes on the first import.
+# Problem we ran into: renaming our main file broke the app. Streamlit finds an
+# app by its repo and file name, so we had to delete the app, rename the file,
+# and deploy again.
 
 import streamlit as st
 import pandas as pd
