@@ -219,7 +219,7 @@ def show_q1(df):
     zip_shops = latest[latest["zipcode"] == zip_code]
     matches = shops_under_score(latest, zip_code, max_score)
 
-    #[INPUT_CHECK] AUGMENT
+    #[INPUT_CHECK] IDENTIFY & EXPLAIN
     # We added checks to each question so the app handles empty results or no
     # selection. Instead of showing an empty table or map, the user sees a message
     # explaining what happened. Q1 checks for no scored shops and no shops under the
