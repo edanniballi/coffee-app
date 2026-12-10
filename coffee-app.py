@@ -85,9 +85,6 @@ def score_stats(df):
     graded = df.dropna(subset=["score"])
     return graded.drop_duplicates(subset=["camis", "inspection_date"])["score"]
 
-# ---------------------------------------------------------------------------
-# NEW CODE FOR THE PAGES (everything above this is Eddie's code, unchanged)
-# ---------------------------------------------------------------------------
 
 #[DICT_DRIVEN] IDENTIFY & EXPLAIN
 # We added three dictionaries to keep the app's information in one place.
